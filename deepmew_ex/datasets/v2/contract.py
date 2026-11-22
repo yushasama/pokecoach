@@ -82,6 +82,10 @@ class BoundContract:
 
 
 def engine_api_path() -> Path:
+    # Bind the temporal parser to the same schema the live coach loaded.
+    loaded = sys.modules.get('cg.api')
+    if loaded and loaded.__file__:
+        return Path(loaded.__file__).resolve()
     local = PROJECT_ROOT / 'source/cg/api.py'
     if local.is_file():
         return local

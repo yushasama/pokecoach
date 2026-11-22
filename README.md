@@ -25,7 +25,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m deepmew_ex.coach.server
 ```
 
-Run `engine_setup` once to download and verify CABT. For subsequent sessions,
+PokéCoach includes its own `cg.api`. Run `engine_setup` once to download and verify the native game library and Python runtime files from Kaggle’s public GitHub repository. For subsequent sessions,
 run only the server command. The server loads the installed engine locally. Both coach and opponent run on CPU.
 Open http://127.0.0.1:8765, load a sample deck, click **Play with this deck**, then **Find opponent**.
 See the [UI guide](deepmew_ex/coach/README.md) and [engine details](source/cg/README.md).
@@ -114,9 +114,7 @@ other league checkpoints, the RL checkpoints and run outputs. The training and
 RL code is here, but rerunning it needs those assets, which live in a separate
 private data repo.
 
-Also not included, because we may not redistribute them: the competition
-game engine and the four Kaggle sample rule-based opponent notebooks. Both are
-credited, with download instructions, in [CREDITS.md](CREDITS.md).
+The external CABT runtime and the four Kaggle sample opponent notebooks are described in [CREDITS.md](CREDITS.md).
 
 Pokémon and all card names and artwork are trademarks and © of Nintendo,
 Creatures Inc., GAME FREAK inc. and The Pokémon Company. This is an

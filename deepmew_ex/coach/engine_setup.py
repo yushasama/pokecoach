@@ -1,25 +1,21 @@
-"""Install the public CABT v8 SDK for the coach during setup."""
+"""Install the GitHub CABT runtime with PokéCoach's own cg.api adapter."""
 
 import hashlib
-import io
 import platform
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
-from zipfile import ZipFile
 
 from deepmew_ex.datasets.v2.contract import engine_api_path
 from deepmew_ex.experiments.config import PROJECT_ROOT
 
-SDK_URL = 'https://api.kaggle.com/v1/datasets/download/kiyotah/cg-lib?datasetVersionNumber=8'
 NATIVE_URL = 'https://raw.githubusercontent.com/Kaggle/kaggle-environments/03ab2cc235b719e5a3bd0d19e2d2c62c65a4c303/kaggle_environments/envs/cabt/cg'
+ADAPTER = Path(__file__).with_name('cabt') / 'api.py'
 PYTHON_HASHES = {
     '__init__.py': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    'api.py': '593f1298e52a635f90f8f505a52113e9af114f444c293404e37906f18ee06ced',
-    'game.py': '3bd3d4f4a369a11e6d2f5da9094cf15ebc410a2221835e6417b7cff4883f1fc2',
-    'sim.py': '1555f57f5d22bf4c09d70e0e667a916e575e68c9dd1de9ead34ba5e7e4968655',
-    'utils.py': '60f29665cee0a88525d6f0383bc45959a6262d16fe35ef380aece1e0ea13c49b',
+    'game.py': 'c4699ecbe617013349895992ae493d17486de72fec85c798cdfabc06d7260e41',
+    'sim.py': 'a5aee75dfe3d70a9622a5e8369ff01b79b22d4b7d026ca44027143ce4672b048',
 }
 NATIVE_HASHES = {
     'cg.dll': 'eae88634e26dc31d94150a4d8202fc9d32596b8c688ef67e14cb4088cd4d5771',
@@ -54,25 +50,20 @@ def verify(package: Path, hashes: dict[str, str]) -> None:
 
 def coach_sdk(cache: Path, *, install: bool) -> Path:
     library = native_library(platform.system(), platform.machine())
-    root = cache / 'v8' / library
+    adapter = ADAPTER.read_bytes()
+    adapter_hash = hashlib.sha256(adapter).hexdigest()
+    root = cache / 'github-03ab2cc2' / library / adapter_hash[:16]
     package = root / 'cg'
-    hashes = {**PYTHON_HASHES, library: NATIVE_HASHES[library]}
+    hashes = {**PYTHON_HASHES, library: NATIVE_HASHES[library], 'api.py': adapter_hash}
     if not package.exists() and install:
         print('Downloading the public CABT game engine for first use...', file=sys.stderr, flush=True)
         root.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=root) as temp:
             staged = Path(temp) / 'cg'
             staged.mkdir()
-            with ZipFile(io.BytesIO(download(SDK_URL))) as sdk:
-                for name in hashes:
-                    if name == library and library != 'libcg.so':
-                        data = download(f'{NATIVE_URL}/{library}')
-                    else:
-                        member = sdk.getinfo(f'cg/{name}')
-                        if member.file_size > 4 * 1024 * 1024:
-                            raise ValueError(f'Oversized CABT SDK member {name}')
-                        data = sdk.read(member)
-                    (staged / name).write_bytes(data)
+            for name in hashes:
+                data = adapter if name == 'api.py' else download(f'{NATIVE_URL}/{name}')
+                (staged / name).write_bytes(data)
             verify(staged, hashes)
             try:
                 staged.rename(package)
@@ -88,11 +79,14 @@ def coach_sdk(cache: Path, *, install: bool) -> Path:
 def activate_engine(*, install: bool) -> Path:
     sys.path.insert(0, str(PROJECT_ROOT / 'source'))
     try:
-        return engine_api_path().resolve().parents[1]
-    except ModuleNotFoundError:
         root = coach_sdk(PROJECT_ROOT / 'outputs/cabt-sdk', install=install)
-        sys.path.insert(0, str(root))
-        return root
+    except ModuleNotFoundError as missing:
+        try:
+            return engine_api_path().resolve().parents[1]
+        except ModuleNotFoundError:
+            raise missing from None
+    sys.path.insert(0, str(root))
+    return root
 
 
 if __name__ == '__main__':
