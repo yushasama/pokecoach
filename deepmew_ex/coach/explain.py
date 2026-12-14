@@ -18,18 +18,35 @@ Payload = dict[str, Any]
 
 
 def energy_short(cost: list[int], attached: list[int]) -> int:
-    """How many more energy an attack needs: typed costs first, then Colorless from anything left."""
+    """Match exact typed energy first, then Rainbow, then Colorless."""
     pool = list(attached)
+    unmatched = []
+
+    # Preserve flexible Rainbow Energy by consuming exact matches first.
+    for need in cost:
+        if need == EnergyType.COLORLESS:
+            continue
+
+        if need in pool:
+            pool.remove(need)
+        else:
+            unmatched.append(need)
+
+    # Use Rainbow Energy for remaining typed requirements.
     missing = 0
-    for need in [value for value in cost if value != EnergyType.COLORLESS]:
-        for index, have in enumerate(pool):
-            if have == need or have == EnergyType.RAINBOW:
-                pool.pop(index)
-                break
+    for need in unmatched:
+        if EnergyType.RAINBOW in pool:
+            pool.remove(EnergyType.RAINBOW)
         else:
             missing += 1
-    colorless = sum(1 for value in cost if value == EnergyType.COLORLESS)
+
+    # Any remaining energy can satisfy Colorless requirements.
+    colorless = sum(
+        1 for value in cost if value == EnergyType.COLORLESS
+    )
+
     return missing + max(0, colorless - len(pool))
+
 
 
 def first_sentence(text: str, limit: int = 160) -> str:
