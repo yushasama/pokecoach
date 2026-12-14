@@ -80,16 +80,45 @@ class DeckStore:
             rows.setdefault(name, {'cards': deck, 'saved': False, 'label': name})
         return rows
 
+    def _paths_for_name(self, name: str) -> list[Path]:
+        """Find saved files belonging to the exact deck name."""
+        matches = []
+        for path in sorted(self.root.glob('*.json')):
+            try:
+                data = json.loads(path.read_text(encoding='utf-8'))
+                if data['name'] == name:
+                    matches.append(path)
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        return matches
+
     def save(self, name: str, deck: list[int]) -> None:
         issues = problems(deck)
         if issues:
             raise ValueError('; '.join(issues))
+
         name = name.strip()
         if name in self.samples:
             raise ValueError('that name belongs to a sample deck — pick another name')
-        (self.root / f'{slug(name)}.json').write_text(json.dumps({'name': name, 'cards': deck}), encoding='utf-8')
+
+        base = slug(name)
+        matches = self._paths_for_name(name)
+
+        if matches:
+            path = matches[-1]
+        else:
+            path = self.root / f'{base}.json'
+            suffix = 2
+
+            while path.exists():
+                path = self.root / f'{base}-{suffix}.json'
+                suffix += 1
+
+        path.write_text(
+            json.dumps({'name': name, 'cards': deck}),
+            encoding='utf-8',
+        )
 
     def delete(self, name: str) -> None:
-        path = self.root / f'{slug(name)}.json'
-        if path.is_file():
+        for path in self._paths_for_name(name.strip()):
             path.unlink()
