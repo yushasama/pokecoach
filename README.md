@@ -119,3 +119,8 @@ The external CABT runtime and the four Kaggle sample opponent notebooks are desc
 Pokémon and all card names and artwork are trademarks and © of Nintendo,
 Creatures Inc., GAME FREAK inc. and The Pokémon Company. This is an
 unaffiliated, non-commercial student project.
+
+## Phase 3 Prototype Testing
+
+See [Phase 3 Prototype Testing and Improvements](docs/phase3-prototype-testing.md)
+for bug fixes, regression tests, and final gameplay validation.
