@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import queue
+import threading
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -178,17 +180,52 @@ class ExternalBrain:
     def ask(self, observation: Payload) -> list[int]:
         return self.ask_full(observation)['ok']
 
+    response_timeout = 30.0
+
     def ask_full(self, observation: Payload) -> Payload:
-        self.proc.stdin.write(json.dumps(observation) + '\n')
-        self.proc.stdin.flush()
-        reply = json.loads(self.proc.stdout.readline() or '{"error": "worker exited"}')
+        if self.proc.poll() is not None:
+            raise RuntimeError('AI worker is unavailable')
+
+        responses = queue.Queue(maxsize=1)
+
+        def exchange():
+            try:
+                self.proc.stdin.write(json.dumps(observation) + '\n')
+                self.proc.stdin.flush()
+                reply = json.loads(
+                    self.proc.stdout.readline()
+                    or '{"error": "worker exited"}'
+                )
+                responses.put((True, reply))
+            except Exception as error:
+                responses.put((False, error))
+
+        worker = threading.Thread(target=exchange, daemon=True)
+        worker.start()
+
+        try:
+            success, reply = responses.get(
+                timeout=self.response_timeout
+            )
+        except queue.Empty:
+            if self.proc.poll() is None:
+                self.proc.kill()
+            self.proc.wait(timeout=3)
+            worker.join(timeout=1)
+            raise TimeoutError('AI worker response timed out') from None
+
+        if not success:
+            raise reply
         if 'error' in reply:
             raise RuntimeError(reply['error'])
         return reply
 
     def reset(self) -> None:
-        """Kaggle starts every game with a deck request (select=None); agents reset per-game state on it."""
-        self.ask({'select': None, 'logs': [], 'current': None})
+        """Reset the agent, allowing fallback if the worker fails."""
+        try:
+            self.ask({'select': None, 'logs': [], 'current': None})
+        except Exception:
+            self.close()
 
     def observe(self, observation: Payload) -> None:
         pass
@@ -207,6 +244,10 @@ class ExternalBrain:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait(timeout=5)
+
+        for stream in (self.proc.stdin, self.proc.stdout):
+            if stream is not None and not stream.closed:
+                stream.close()
 
 
 class ExternalCoach(ExternalBrain):
