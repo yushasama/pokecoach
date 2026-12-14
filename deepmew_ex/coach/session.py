@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from copy import deepcopy
 from typing import Any
 
 from cg.game import battle_finish, battle_select, battle_start
@@ -94,7 +95,17 @@ class GameSession:
         self.play(self.coach.advice.pick)
 
     def view(self) -> Payload:
-        observation = self.last_view or self.observation
+        if self.result is not None:
+            # Use the final engine state instead of the
+            # previous human decision.
+            observation = deepcopy(self.observation)
+
+            # Preserve the player's perspective even when
+            # the final observation belongs to the AI.
+            current = observation['current']
+            current['players'][1 - self.seat]['hand'] = None
+        else:
+            observation = self.last_view or self.observation
         select = (observation.get('select') or {}) if self.result is None else {}
         options = [{'position': index, 'label': labels.option_label(observation, option), 'kind': labels.enum_text(labels.OptionType, option.get('type')), 'targets': labels.option_targets(observation, option, self.seat), 'cardId': labels.option_card_id(observation, option), 'detail': labels.option_detail(option)} for index, option in enumerate(select.get('option') or [])]
         coach = None
