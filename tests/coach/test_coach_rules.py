@@ -45,3 +45,44 @@ def test_damage_estimate_applies_weakness_and_resistance() -> None:
     if resists:
         assert damage_estimate(60, attacker.cardId, resists.cardId) == 30
     assert damage_estimate(0, attacker.cardId, attacker.cardId) == 0
+
+
+@pytest.mark.parametrize('cost, attached, missing', [
+    (
+        [EnergyType.FIRE, EnergyType.WATER],
+        [EnergyType.RAINBOW, EnergyType.FIRE],
+        0,
+    ),
+    (
+        [EnergyType.FIRE, EnergyType.WATER],
+        [EnergyType.FIRE, EnergyType.RAINBOW],
+        0,
+    ),
+    (
+        [EnergyType.FIRE, EnergyType.FIRE, EnergyType.WATER],
+        [EnergyType.RAINBOW, EnergyType.FIRE, EnergyType.FIRE],
+        0,
+    ),
+    (
+        [EnergyType.FIRE, EnergyType.WATER, EnergyType.COLORLESS],
+        [EnergyType.RAINBOW, EnergyType.FIRE, EnergyType.GRASS],
+        0,
+    ),
+    (
+        [EnergyType.FIRE, EnergyType.WATER],
+        [EnergyType.RAINBOW],
+        1,
+    ),
+    (
+        [EnergyType.FIRE, EnergyType.COLORLESS],
+        [EnergyType.RAINBOW, EnergyType.FIRE],
+        0,
+    ),
+])
+def test_rainbow_energy_prioritizes_exact_matches(
+    cost, attached, missing
+):
+    original = list(attached)
+
+    assert energy_short(cost, attached) == missing
+    assert attached == original
